@@ -39,9 +39,22 @@ os.environ['TESLA_KEY_NAME'] = 'Tessy'
 os.environ['TESLA_KEY_FILE'] = '/data/tesla/private.pem'
 os.environ['TESLA_TOKEN_FILE'] = '/data/tesla/token.txt'
 
+def go_bin_dirs(gopath, home):
+  """Folders that may hold tesla-control: each GOPATH entry's bin, then ~/go/bin.
+
+  daemontools starts this service without HOME, so `go env GOPATH` prints nothing
+  there. ~/go/bin (resolved from the password database) still finds the binary.
+  """
+  dirs = [p.rstrip('/') + '/bin' for p in gopath.strip().split(':') if p]
+  fallback = home.rstrip('/') + '/go/bin'
+  if fallback not in dirs:
+    dirs.append(fallback)
+  return dirs
+
 # Adding Go bin to PATH
-go_path_output = subprocess.check_output(['/data/usr/local/go/bin/go', 'env', 'GOPATH']).decode().strip()
-os.environ['PATH'] += f':{go_path_output}/bin'
+go_path_output = subprocess.check_output(['/data/usr/local/go/bin/go', 'env', 'GOPATH']).decode()
+for go_bin in go_bin_dirs(go_path_output, os.path.expanduser('~')):
+  os.environ['PATH'] += f':{go_bin}'
 
 # our own packages from victron
 sys.path.insert(1, os.path.join(os.path.dirname(__file__), '/opt/victronenergy/dbus-systemcalc-py/ext/velib_python'))
