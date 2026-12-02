@@ -30,6 +30,8 @@ it wakes the car at most once an hour. It wakes only when all of these are true:
 - The charger status is 0 or 2.
 - The inverter, which powers only the car, is under 300 W.
 
+If the car has not answered within about 5 minutes, the wake is sent once more.
+
 It runs `python /data/tesla/node-red-tesla.py wake`. Failures are appended to
 `/data/tesla/auto-start-errors.log`. Test: `node tests/test_node_red_wake.cjs`.
 
