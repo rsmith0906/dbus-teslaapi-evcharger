@@ -90,4 +90,19 @@ const memory = {};
 assert.ok(run({memory, at: central(12)}).out);
 assert.equal(run({memory, at: central(12, 59)}).out, null);
 assert.ok(run({memory, at: central(13, 0)}).out);
+// One retry about 5 minutes later, only if the car has not answered since the wake.
+const reading = at => JSON.stringify({response: {
+    drive_state: {latitude: 40.0005, longitude: -100.0005}, charge_state: {timestamp: at}}});
+const asleep = reading(central(4)), m = {};
+assert.ok(run({memory: m, cache: asleep, at: central(12)}).out);
+assert.equal(run({memory: m, cache: asleep, at: central(12, 4)}).out, null);
+const retried = run({memory: m, cache: asleep, at: central(12, 5) - 50});
+assert.ok(retried.out, 'a car still asleep is woken again, despite timer jitter');
+assert.match(retried.status.text, /Wake retried/);
+assert.equal(run({memory: m, cache: asleep, at: central(12, 10)}).out, null, 'only one retry');
+assert.ok(run({memory: m, cache: asleep, at: central(13)}).out, 'the hour counts from the first wake');
+assert.ok(run({memory: m, cache: asleep, at: central(13, 5)}).out, 'each hourly wake gets its own retry');
+assert.equal(run({memory: {lastWakeAt: central(12)}, cache: reading(central(12, 3)), at: central(12, 5)}).out, null, 'car answered');
+assert.equal(run({memory: {lastWakeAt: central(12)}, at: central(12, 5)}).out, null, 'no timestamp: no retry');
+assert.equal(run({memory: {lastWakeAt: central(12)}, cache: asleep, status: 1, at: central(12, 5)}).out, null);
 console.log('Hourly wake: wiring, thresholds match auto-start, hours, inverter, status, home, file errors and 60-minute repeat passed');
