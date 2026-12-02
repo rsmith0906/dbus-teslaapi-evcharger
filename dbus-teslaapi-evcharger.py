@@ -538,6 +538,13 @@ class DbusTeslaAPIService:
                 else:
                     self._dbusserviceev['/Status'] = 10
                     self._wait_seconds = 60 * 5
+              elif self._carHomeState() is False:
+                # Plugged in somewhere else, so the house charger is not in use. Keeping
+                # the old status (Connected) made auto-start send commands to the car.
+                # An unknown location keeps the old status.
+                self._dbusserviceev['/Status'] = 0
+                self._dbusserviceev['/ChargingTime'] = 0
+                self._dbusserviceev['/Position'] = 0
 
           if not charging:
               self._dbusserviceev['/Ac/Power'] = 0
@@ -628,6 +635,10 @@ class DbusTeslaAPIService:
        return False
 
   def _isCarAtHome(self):
+    return self._carHomeState() is True
+
+  def _carHomeState(self):
+    # True at home, False away, None if either location is unknown.
     try:
       with open(home_location_file_path, 'r') as file:
         home = json.load(file)
@@ -635,8 +646,8 @@ class DbusTeslaAPIService:
       lat, lon = float(drive['latitude']), float(drive['longitude'])
       home_lat, home_lon = float(home['latitude']), float(home['longitude'])
     except (OSError, ValueError, KeyError, TypeError) as e:
-      logging.warning('Home check skipped, no home wake: %s', e)
-      return False
+      logging.warning('Home check skipped, location unknown: %s', e)
+      return None
     # Haversine distance in metres.
     p1, p2 = math.radians(lat), math.radians(home_lat)
     a = (math.sin((p2 - p1) / 2) ** 2 +

@@ -151,6 +151,30 @@ class UnplugAndHomeWakeTests(unittest.TestCase):
                 self.update_with(d, car('Disconnected', max_current, speed=77, shift='D'))
                 self.assertEqual(d._dbusserviceev['/Status'], 0)
 
+    def test_plugged_in_away_above_12_amps_reports_disconnected(self):
+        # 2026-11-27: charging away left Status at 1, so auto-start kept sending commands.
+        for state in ['Charging', 'Stopped', 'Complete']:
+            for status in [1, 2, 3]:
+                with self.subTest(state=state, status=status):
+                    d = self.driver(status)
+                    self.update_with(d, car(state, 48, lat=30.01))  # ~1.1 km away
+                    self.assertEqual(d._dbusserviceev['/Status'], 0)
+
+    def test_above_12_amps_at_home_or_unknown_location_keeps_status(self):
+        unknown = car('Charging', 48)
+        del unknown['response']['drive_state']['latitude']
+        for data in [car('Charging', 48), unknown]:
+            with self.subTest(drive_state=data['response']['drive_state']):
+                d = self.driver(1)
+                self.update_with(d, data)
+                self.assertEqual(d._dbusserviceev['/Status'], 1)
+
+    def test_above_12_amps_without_home_file_keeps_status(self):
+        namespace['home_location_file_path'] = '/no/such/home-location.json'
+        d = self.driver(1)
+        self.update_with(d, car('Charging', 48, lat=30.01))
+        self.assertEqual(d._dbusserviceev['/Status'], 1)
+
     def test_driving_polls_every_5_minutes(self):
         d = self.driver(0)
         self.update_with(d, car(speed=40, shift='D'))
